@@ -55,6 +55,10 @@ class ip_location_update extends scheduled_task {
     public function execute() {
         global $DB;
 
+        if (!ip_location::external_lookup_enabled()) {
+            return;
+        }
+
         $sql = "SELECT DISTINCT lastip
                   FROM {local_kopere_bi_online}
                  WHERE iplocationid IS NULL

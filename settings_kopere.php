@@ -104,6 +104,21 @@ $settings->add(new admin_setting_configcheckbox(
     1
 ));
 
+// External IP geolocation is opt-in through the paid HTTPS API key.
+$settings->add(new admin_setting_configpasswordunmask(
+    "local_kopere_bi/ipapi_pro_key",
+    get_string("ipapi_pro_key_title", "local_kopere_bi"),
+    get_string("ipapi_pro_key_description", "local_kopere_bi"),
+    ""
+));
+
+$settings->add(new admin_setting_configcheckbox(
+    "local_kopere_bi/ipapi_insecure_tls",
+    get_string("ipapi_insecure_tls_title", "local_kopere_bi"),
+    get_string("ipapi_insecure_tls_description", "local_kopere_bi"),
+    0
+));
+
 // Learning analytics and risk thresholds.
 $settings->add(new admin_setting_heading(
     "local_kopere_bi/analytics_heading",

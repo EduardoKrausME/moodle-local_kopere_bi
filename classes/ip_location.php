@@ -171,6 +171,10 @@ class ip_location {
                 return $location;
             }
 
+            if (!self::external_lookup_enabled()) {
+                return $location;
+            }
+
             $location->lastattempt = time();
             $location->timemodified = time();
             $data = self::request_location($ip);
@@ -218,17 +222,40 @@ class ip_location {
     }
 
     /**
+     * Whether the administrator has configured the HTTPS geolocation provider.
+     * @return bool
+     */
+    public static function external_lookup_enabled(): bool {
+        return trim((string)get_config('local_kopere_bi', 'ipapi_pro_key')) !== '';
+    }
+
+    /**
      * Calls the external service. This method is never used by the output hook.
      *
      * @param string $ip
      * @return stdClass|false
      */
     private static function request_location(string $ip) {
-        $url = 'http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,message,country,countryCode,city,lat,lon,query';
+        $key = trim((string)get_config('local_kopere_bi', 'ipapi_pro_key'));
+        if ($key === '') {
+            return false;
+        }
+
+        $url = 'https://pro.ip-api.com/json/' . rawurlencode($ip) . '?' . http_build_query([
+            'fields' => 'status,message,country,countryCode,city,lat,lon,query',
+            'key' => $key,
+        ], '', '&', PHP_QUERY_RFC3986);
+        // Certificate verification is enabled unless an administrator explicitly overrides it.
+        $verifytls = !get_config('local_kopere_bi', 'ipapi_insecure_tls');
         $context = stream_context_create([
             'http' => [
                 'timeout' => 2,
-                'ignore_errors' => true,
+                'ignore_errors' => false,
+                'follow_location' => 0,
+            ],
+            'ssl' => [
+                'verify_peer' => $verifytls,
+                'verify_peer_name' => $verifytls,
             ],
         ]);
 

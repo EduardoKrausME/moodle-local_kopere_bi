@@ -74,6 +74,10 @@ class provider implements
             'iplocationid' => 'privacy:metadata:iplocationid',
         ], 'privacy:metadata:local_kopere_bi_online');
 
+        $collection->add_external_location_link('ip-api.com', [
+            'ip' => 'privacy:metadata:lastip',
+        ], 'privacy:metadata:ipapi');
+
         // IP geolocation is a shared cache and is not deleted when one user requests erasure.
         $collection->add_database_table('local_kopere_bi_iplocation', [
             'ip' => 'privacy:metadata:lastip',
