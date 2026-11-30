@@ -171,10 +171,6 @@ class ip_location {
                 return $location;
             }
 
-            if (!self::external_lookup_enabled()) {
-                return $location;
-            }
-
             $location->lastattempt = time();
             $location->timemodified = time();
             $data = self::request_location($ip);
@@ -222,31 +218,13 @@ class ip_location {
     }
 
     /**
-     * Whether the administrator has configured the HTTPS geolocation provider.
-     * @return bool
-     */
-    public static function external_lookup_enabled(): bool {
-        return trim((string)get_config('local_kopere_bi', 'ipapi_pro_key')) !== '';
-    }
-
-    /**
      * Calls the external service. This method is never used by the output hook.
      *
      * @param string $ip
      * @return stdClass|false
      */
     private static function request_location(string $ip) {
-        $key = trim((string)get_config('local_kopere_bi', 'ipapi_pro_key'));
-        if ($key === '') {
-            return false;
-        }
-
-        $url = 'https://pro.ip-api.com/json/' . rawurlencode($ip) . '?' . http_build_query([
-            'fields' => 'status,message,country,countryCode,city,lat,lon,query',
-            'key' => $key,
-        ], '', '&', PHP_QUERY_RFC3986);
-        // Certificate verification is enabled unless an administrator explicitly overrides it.
-        $verifytls = !get_config('local_kopere_bi', 'ipapi_insecure_tls');
+        $url = 'https://get.geojs.io/v1/ip/geo/' . rawurlencode($ip) . '.json';
         $context = stream_context_create([
             'http' => [
                 'timeout' => 2,
@@ -254,8 +232,8 @@ class ip_location {
                 'follow_location' => 0,
             ],
             'ssl' => [
-                'verify_peer' => $verifytls,
-                'verify_peer_name' => $verifytls,
+                'verify_peer' => true,
+                'verify_peer_name' => true,
             ],
         ]);
 
@@ -264,12 +242,35 @@ class ip_location {
             return false;
         }
 
+        return self::parse_location($response, $ip);
+    }
+
+    /**
+     * Normalises a GeoJS response to the existing geolocation fields.
+     *
+     * @param string $response JSON response.
+     * @param string $ip Requested IP.
+     * @return stdClass|false
+     */
+    private static function parse_location(string $response, string $ip) {
         $data = json_decode($response);
-        if (!is_object($data) || ($data->status ?? '') !== 'success') {
+        if (!is_object($data) || !isset($data->ip) || !is_string($data->ip) ||
+                filter_var($data->ip, FILTER_VALIDATE_IP) === false ||
+                inet_pton($data->ip) !== inet_pton($ip) ||
+                !isset($data->country_code) || !is_string($data->country_code) ||
+                !preg_match('/^[A-Z]{2}$/D', $data->country_code)) {
             return false;
         }
 
-        return $data;
+        return (object)[
+            'city' => is_string($data->city ?? null) ? $data->city : null,
+            'country' => is_string($data->country ?? null) ? $data->country : null,
+            'countryCode' => $data->country_code,
+            'lat' => is_numeric($data->latitude ?? null) && abs((float)$data->latitude) <= 90 ?
+                (string)$data->latitude : null,
+            'lon' => is_numeric($data->longitude ?? null) && abs((float)$data->longitude) <= 180 ?
+                (string)$data->longitude : null,
+        ];
     }
 
     /**
