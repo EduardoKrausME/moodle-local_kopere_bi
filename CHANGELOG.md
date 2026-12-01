@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.1 - 2026-12-01
+
+- Replaced the HTTP IP geolocation lookup with the keyless GeoJS HTTPS endpoint.
+- Declared the external transfer of public IP addresses in the Privacy API and added English and Brazilian Portuguese privacy strings.
+- Added IP geolocation regression tests.
+
+**Comparison:** [3.3.0...3.3.1](https://github.com/EduardoKrausME/moodle-local_kopere_bi/compare/3.3.0...3.3.1)
+
 ## 3.3.0 - 2026-11-21
 
 - Added a device detector cache and cache definition.
