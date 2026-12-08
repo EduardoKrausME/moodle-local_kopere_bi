@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die;
 
 $plugin->version = 2026113000;
 $plugin->release = "3.3.1";
-$plugin->requires = 2024042200;
+$plugin->requires = 2021041900;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->component = "local_kopere_bi";
 

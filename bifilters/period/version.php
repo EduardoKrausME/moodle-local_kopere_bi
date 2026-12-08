@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die;
 $plugin->version = 2026102200;
 $plugin->release = "1.0.0";
 $plugin->component = "bifilters_period";
-$plugin->requires = 2024100700;
+$plugin->requires = 2021041900;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = [
     "local_kopere_bi" => 2026102700,
