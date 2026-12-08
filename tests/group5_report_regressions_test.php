@@ -26,11 +26,13 @@ namespace local_kopere_bi;
 
 use advanced_testcase;
 use local_kopere_bi\block\util\sql_util;
+use local_kopere_bi\install\reports;
 
 /**
  * Active-driver SQL probes and regression checks for fixed metrics.
  * @package local_kopere_bi
  * @covers \local_kopere_bi\block\util\sql_util::prepare_sql
+ * @covers \local_kopere_bi\report_prerequisite
  */
 final class group5_report_regressions_test extends advanced_testcase {
     /**
@@ -40,7 +42,7 @@ final class group5_report_regressions_test extends advanced_testcase {
      */
     public static function report_ids(): array {
         $cases = [];
-        foreach ([35, 37, 52, 53, 63, 74, 75, 76, 79, 83, 87, 97, 120] as $id) {
+        foreach ([35, 37, 52, 53, 63, 74, 75, 76, 78, 79, 83, 87, 97, 120] as $id) {
             $cases["report_{$id}"] = [$id];
         }
         return $cases;
@@ -63,11 +65,54 @@ final class group5_report_regressions_test extends advanced_testcase {
         $element = $page["blocks"][0]["elements"][0];
         $this->assertNotEmpty($page["refkey"]);
         $this->assertNotEmpty($element["refkey"]);
+        $this->assertTrue(report_prerequisite::supports_element($element));
+        if (in_array($number, [78, 79], true)) {
+            $modern = $DB->get_manager()->table_exists("scorm_attempt");
+            $this->assertSame($modern, report_prerequisite::supports($element["pre_requisit"]));
+            $selected = report_prerequisite::resolve_stock_sql($element["commandsql"]);
+            $this->assertSame($modern ? $element["commandsql"] : $element["commandsql_fallback"], $selected);
+            $customsql = $element["commandsql"] . " ";
+            $this->assertSame($customsql, report_prerequisite::resolve_stock_sql($customsql));
+        }
         $prepared = sql_util::prepare_sql($element["commandsql"]);
         $records = $DB->get_recordset_sql(
             "SELECT * FROM (" . rtrim($prepared->sql, "; \n\r\t") .
             ") group5_empty_probe WHERE 1 = 0", $prepared->params);
         $records->close();
+    }
+
+    /**
+     * Version prerequisites must be read-only and fallbacks must not bypass database restrictions.
+     */
+    public function test_version_prerequisite(): void {
+        $prefix = "SELECT COUNT(*) FROM {config} WHERE name = 'version' AND CAST(value AS DECIMAL(20, 5)) >= ";
+        $this->assertTrue(report_prerequisite::supports($prefix . "2021041900"));
+        $this->assertFalse(report_prerequisite::supports($prefix . "2999010100"));
+        $this->assertFalse(report_prerequisite::supports_element(["pre_requisit" => $prefix . "2999010100"]));
+        $this->assertTrue(report_prerequisite::supports_element([
+            "pre_requisit" => $prefix . "2999010100", "commandsql_fallback" => "SELECT 1",
+        ]));
+        $this->assertFalse(report_prerequisite::supports_element([
+            "pre_requisit" => "postgres", "commandsql_fallback" => "SELECT 1",
+        ], "mysql"));
+        $this->expectException(\coding_exception::class);
+        report_prerequisite::supports("SELECT 1");
+    }
+
+    /**
+     * Install the stock report on either schema without rewriting its stored SQL.
+     */
+    public function test_scorm_report_import_preserves_canonical_sql(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $path = __DIR__ . "/../db/files/page-079.json";
+        $page = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $element = $page["blocks"][0]["elements"][0];
+        reports::from_file($path);
+        $stored = $DB->get_field("local_kopere_bi_element", "commandsql", ["refkey" => $element["refkey"]], MUST_EXIST);
+        $this->assertSame($element["commandsql"], $stored);
+        $this->assertSame(report_prerequisite::resolve_stock_sql($element["commandsql"]),
+            report_prerequisite::resolve_stock_sql($stored));
     }
 
     /**

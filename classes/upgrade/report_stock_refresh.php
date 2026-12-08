@@ -24,6 +24,8 @@
 
 namespace local_kopere_bi\upgrade;
 
+use local_kopere_bi\report_prerequisite;
+
 /**
  * Restore only verified, untouched bundled report definitions.
  *
@@ -143,10 +145,7 @@ STOCK;
 
             $filename = __DIR__ . "/../../db/files/page-{$suffix}.json";
             $page = json_decode(file_get_contents($filename), true, 512, JSON_THROW_ON_ERROR);
-            if (($page["pre_requisit"] ?? "") === "mysql" && $family !== "mysql") {
-                continue;
-            }
-            if (($page["pre_requisit"] ?? "") === "postgres" && $family !== "postgres") {
+            if (!report_prerequisite::supports($page["pre_requisit"] ?? null, $family)) {
                 continue;
             }
 
@@ -154,6 +153,9 @@ STOCK;
             foreach ($page["blocks"] as $block) {
                 foreach ($block["elements"] as $candidate) {
                     if ($candidate["refkey"] === $refkey) {
+                        if (!report_prerequisite::supports($block["pre_requisit"] ?? null, $family)) {
+                            continue 3;
+                        }
                         $element = $candidate;
                         break 2;
                     }
@@ -163,6 +165,9 @@ STOCK;
                 throw new \coding_exception("Report definition missing: {$refkey}");
             }
 
+            if (!report_prerequisite::supports_element($element, $family)) {
+                continue;
+            }
             $newsql = $element["commandsql"];
             $newinfo = $element["info"];
             $newcolumnhash = self::columns_hash($newinfo["column"]);

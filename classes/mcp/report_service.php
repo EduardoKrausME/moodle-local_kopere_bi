@@ -246,7 +246,7 @@ final class report_service {
             'row_count' => 0,
             'has_more' => false,
         ];
-        $source = trim((string)($element->commandsql ?? ''));
+        $source = \local_kopere_bi\report_prerequisite::resolve_stock_sql(trim((string)($element->commandsql ?? '')));
         if ($source === '') {
             $output['status'] = 'no_data_source';
             return $output;

@@ -19,6 +19,7 @@ namespace local_kopere_bi\block\util;
 use Exception;
 use local_kopere_bi\filters\filter;
 use local_kopere_bi\cohorts;
+use local_kopere_bi\report_prerequisite;
 use local_kopere_bi\vo\external_report;
 use local_kopere_bi\vo\local_kopere_bi_element;
 use local_kopere_dashboard\util\message;
@@ -42,6 +43,7 @@ class sql_util {
     public static function prepare_sql($sql) {
         global $CFG;
 
+        $sql = report_prerequisite::resolve_stock_sql($sql);
         if (preg_match('/^\\\\\w+\\\\\w+/', $sql)) {
             /** @var external_report $class */
             $class = $sql;
