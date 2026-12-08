@@ -79,6 +79,31 @@ final class online_tracking_test extends advanced_testcase {
         $this->assertFalse($adapter->fetch($key));
     }
 
+    /**
+     * Verify every registered service uses the native API for the installed Moodle version.
+     */
+    public function test_external_api_compatibility(): void {
+        $services = [
+            [online_update::class, "api"],
+            [\local_kopere_bi\external\categorie::class, "sortorder"],
+            [\local_kopere_bi\external\block::class, "sequence"],
+            [\local_kopere_bi\external\block::class, "delete"],
+            [\local_kopere_bi\external\block::class, "add"],
+            [\local_kopere_bi\external\page_html::class, "api"],
+        ];
+
+        $modern = class_exists(\core_external\external_api::class);
+        $apiclass = $modern ? \core_external\external_api::class : \external_api::class;
+        $parametersclass = $modern ? \core_external\external_function_parameters::class : \external_function_parameters::class;
+        $returnsclass = $modern ? \core_external\external_single_structure::class : \external_single_structure::class;
+
+        foreach ($services as [$service, $method]) {
+            $this->assertTrue(is_subclass_of($service, $apiclass));
+            $this->assertInstanceOf($parametersclass, call_user_func([$service, $method . "_parameters"]));
+            $this->assertInstanceOf($returnsclass, call_user_func([$service, $method . "_returns"]));
+        }
+    }
+
     public function test_ajax_tracks_a_student_without_report_permissions(): void {
         global $DB;
 

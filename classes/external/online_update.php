@@ -18,15 +18,15 @@ namespace local_kopere_bi\external;
 
 use context_user;
 use Exception;
-use core_external\external_api;
-use core_external\external_value;
-use core_external\external_single_structure;
-use core_external\external_function_parameters;
 use local_kopere_bi\analysis\access;
 use local_kopere_bi\analytics\period_activity;
 use local_kopere_bi\feature;
 use local_kopere_bi\ip_location;
 use local_kopere_bi\vo\local_kopere_bi_online;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . "/../../external_compat.php");
 
 /**
  * Contabiliza o tempo gasto de um usuário para o dashboard
