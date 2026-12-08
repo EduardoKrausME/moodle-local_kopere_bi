@@ -207,8 +207,8 @@ final class postgres_reports_test extends advanced_testcase {
                     continue;
                 }
                 foreach ($block["elements"] as $element) {
-                    if (($element["pre_requisit"] ?? "postgres") === "postgres") {
-                        $cases[$element["refkey"]] = [$path, $element["commandsql"]];
+                    if (!in_array($element["pre_requisit"] ?? "", ["mysql", "mariadb"], true)) {
+                        $cases[$element["refkey"]] = [$path, $element];
                     }
                 }
             }
@@ -222,17 +222,23 @@ final class postgres_reports_test extends advanced_testcase {
      * @dataProvider postgres_sql_cases
      * @covers \local_kopere_bi\block\util\sql_util::prepare_sql
      * @param string $path Source definition filename.
-     * @param string $sql Original PostgreSQL report SQL.
+     * @param array $element PostgreSQL report definition.
      * @return void
      */
-    public function test_postgres_variants_sql_is_executable(string $path, string $sql): void {
+    public function test_postgres_variants_sql_is_executable(string $path, array $element): void {
         global $DB;
 
         if ($DB->get_dbfamily() !== "postgres") {
             $this->markTestSkipped("PostgreSQL-only query compatibility test.");
         }
         $this->resetAfterTest();
-        $prepared = \local_kopere_bi\block\util\sql_util::prepare_sql($sql);
+        if (!report_prerequisite::supports_element($element)) {
+            // Verify the installer rejects the incompatible definition, rather than probing absent tables.
+            reports::from_file($path);
+            $this->assertFalse($DB->record_exists("local_kopere_bi_element", ["refkey" => $element["refkey"]]));
+            return;
+        }
+        $prepared = \local_kopere_bi\block\util\sql_util::prepare_sql($element["commandsql"]);
         try {
             $recordset = $DB->get_recordset_sql(
                 "SELECT * FROM (" . rtrim($prepared->sql, "; \n\r\t") .

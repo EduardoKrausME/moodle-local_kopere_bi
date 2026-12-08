@@ -42,7 +42,7 @@ final class group5_report_regressions_test extends advanced_testcase {
      */
     public static function report_ids(): array {
         $cases = [];
-        foreach ([35, 37, 52, 53, 63, 74, 75, 76, 78, 79, 83, 87, 97, 120] as $id) {
+        foreach ([35, 37, 52, 53, 62, 63, 74, 75, 76, 77, 78, 79, 83, 87, 97, 120] as $id) {
             $cases["report_{$id}"] = [$id];
         }
         return $cases;
@@ -65,6 +65,17 @@ final class group5_report_regressions_test extends advanced_testcase {
         $element = $page["blocks"][0]["elements"][0];
         $this->assertNotEmpty($page["refkey"]);
         $this->assertNotEmpty($element["refkey"]);
+        if (in_array($number, [62, 77], true)) {
+            $table = $number === 62 ? "question_references" : "scorm_attempt";
+            $supported = $DB->get_manager()->table_exists($table);
+            $this->assertSame($supported, report_prerequisite::supports_element($element));
+            reports::from_file($root . $suffix . ".json");
+            $this->assertSame($supported, $DB->record_exists("local_kopere_bi_page", ["refkey" => $page["refkey"]]));
+            $this->assertSame($supported, $DB->record_exists("local_kopere_bi_element", ["refkey" => $element["refkey"]]));
+            if (!$supported) {
+                return;
+            }
+        }
         $this->assertTrue(report_prerequisite::supports_element($element));
         if (in_array($number, [78, 79], true)) {
             $modern = $DB->get_manager()->table_exists("scorm_attempt");
