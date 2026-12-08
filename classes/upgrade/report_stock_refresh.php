@@ -153,6 +153,9 @@ STOCK;
             foreach ($page["blocks"] as $block) {
                 foreach ($block["elements"] as $candidate) {
                     if ($candidate["refkey"] === $refkey) {
+                        if (!report_prerequisite::supports($block["pre_requisit"] ?? null, $family)) {
+                            continue 3;
+                        }
                         $element = $candidate;
                         break 2;
                     }

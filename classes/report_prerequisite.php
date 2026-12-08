@@ -66,7 +66,9 @@ final class report_prerequisite {
         if (!preg_match($pattern, $requirement, $matches)) {
             throw new \coding_exception("Unsupported report version SQL prerequisite.");
         }
-        $sql = "SELECT COUNT(*) FROM {config} WHERE name = :name AND CAST(value AS DECIMAL(20, 5)) >= :version";
+        // CASE prevents conversion of unrelated, non-numeric configuration values.
+        $sql = "SELECT COUNT(*) FROM {config} WHERE name = :name " .
+            "AND CAST(CASE WHEN name = 'version' THEN value ELSE NULL END AS DECIMAL(20, 5)) >= :version";
         return (int)$DB->get_field_sql($sql, ["name" => "version", "version" => $matches[1]]) > 0;
     }
 
