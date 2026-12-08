@@ -31,6 +31,7 @@ use local_kopere_bi\block\util\sql_util;
  * Active-driver SQL probes and regression checks for fixed metrics.
  * @package local_kopere_bi
  * @covers \local_kopere_bi\block\util\sql_util::prepare_sql
+ * @covers \local_kopere_bi\report_prerequisite
  */
 final class group5_report_regressions_test extends advanced_testcase {
     /**
@@ -40,7 +41,7 @@ final class group5_report_regressions_test extends advanced_testcase {
      */
     public static function report_ids(): array {
         $cases = [];
-        foreach ([35, 37, 52, 53, 63, 74, 75, 76, 79, 83, 87, 97, 120] as $id) {
+        foreach ([35, 37, 52, 53, 63, 74, 75, 76, 78, 79, 83, 87, 97, 120] as $id) {
             $cases["report_{$id}"] = [$id];
         }
         return $cases;
@@ -63,6 +64,15 @@ final class group5_report_regressions_test extends advanced_testcase {
         $element = $page["blocks"][0]["elements"][0];
         $this->assertNotEmpty($page["refkey"]);
         $this->assertNotEmpty($element["refkey"]);
+        $this->assertTrue(report_prerequisite::supports_element($element));
+        if (in_array($number, [78, 79], true)) {
+            $modern = $DB->get_manager()->table_exists("scorm_attempt");
+            $this->assertSame($modern, report_prerequisite::supports($element["pre_requisit"]));
+            $selected = report_prerequisite::resolve_stock_sql($element["commandsql"]);
+            $this->assertSame($modern ? $element["commandsql"] : $element["commandsql_fallback"], $selected);
+            $customsql = $element["commandsql"] . " ";
+            $this->assertSame($customsql, report_prerequisite::resolve_stock_sql($customsql));
+        }
         $prepared = sql_util::prepare_sql($element["commandsql"]);
         $records = $DB->get_recordset_sql(
             "SELECT * FROM (" . rtrim($prepared->sql, "; \n\r\t") .

@@ -24,6 +24,8 @@
 
 namespace local_kopere_bi\audit;
 
+use local_kopere_bi\report_prerequisite;
+
 /**
  * Inspect bundled reports and stored metadata without executing report SQL or writing data.
  */
@@ -36,10 +38,7 @@ final class report_inventory {
      * @return bool
      */
     public static function supports_database($requirement, string $family): bool {
-        $requirement = strtolower(trim((string)$requirement));
-        $aliases = ['pgsql' => 'postgres', 'postgresql' => 'postgres', 'mariadb' => 'mysql'];
-        $requirement = $aliases[$requirement] ?? $requirement;
-        return !in_array($requirement, ['mysql', 'postgres'], true) || $requirement === $family;
+        return report_prerequisite::supports($requirement, $family);
     }
 
     /**
@@ -90,7 +89,7 @@ final class report_inventory {
                     }
                     $ref = (string)$element['refkey'];
                     $result['allrefs'][$ref] = true;
-                    if (!$blocksupported || !self::supports_database($element['pre_requisit'] ?? null, $family)) {
+                    if (!$blocksupported || !report_prerequisite::supports_element($element, $family)) {
                         continue;
                     }
                     if (isset($result['elements'][$ref])) {

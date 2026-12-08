@@ -26,6 +26,7 @@ namespace local_kopere_bi\install;
 
 use Exception;
 use local_kopere_bi\page_access;
+use local_kopere_bi\report_prerequisite;
 use local_kopere_bi\vo\local_kopere_bi_block;
 use local_kopere_bi\vo\local_kopere_bi_cat;
 use local_kopere_bi\vo\local_kopere_bi_element;
@@ -70,18 +71,18 @@ class reports {
             $koperebipage->capability = page_access::validate_capability((string)$koperebipage->capability);
         }
 
-        if (!self::supports_database($koperebipage->pre_requisit ?? null)) {
+        if (!report_prerequisite::supports($koperebipage->pre_requisit ?? null)) {
             return;
         }
 
         // A page containing only SQL for another database must not be installed empty.
         $compatible = false;
         foreach ($page->blocks ?? [] as $block) {
-            if (!self::supports_database($block->pre_requisit ?? null)) {
+            if (!report_prerequisite::supports($block->pre_requisit ?? null)) {
                 continue;
             }
             foreach ($block->elements ?? [] as $element) {
-                if (self::supports_database($element->pre_requisit ?? null)) {
+                if (report_prerequisite::supports_element((array)$element)) {
                     $compatible = true;
                     break 2;
                 }
@@ -104,13 +105,13 @@ class reports {
             $koperebiblock = clone $block;
             unset($koperebiblock->elements);
 
-            if (!self::supports_database($koperebiblock->pre_requisit ?? null)) {
+            if (!report_prerequisite::supports($koperebiblock->pre_requisit ?? null)) {
                 continue;
             }
 
             // Do not create empty blocks when all their elements target another engine.
             $elements = array_filter($block->elements ?? [], static function($element) {
-                return self::supports_database($element->pre_requisit ?? null);
+                return report_prerequisite::supports_element((array)$element);
             });
             if (!$elements) {
                 continue;
@@ -124,10 +125,12 @@ class reports {
                 /** @var local_kopere_bi_element $koperebielement */
                 $koperebielement = clone $element;
 
-                if (!self::supports_database($koperebielement->pre_requisit ?? null)) {
+                if (!report_prerequisite::supports_element((array)$koperebielement)) {
                     continue;
                 }
 
+                // Fallback SQL is bundled metadata, not a database column.
+                unset($koperebielement->commandsql_fallback);
                 if (!is_string($koperebielement->info)) {
                     $koperebielement->info = json_encode($koperebielement->info);
                 }
@@ -136,35 +139,6 @@ class reports {
                 $element->id = self::save_record_by_refkey("local_kopere_bi_element", $koperebielement, $preserveexisting);
             }
         }
-    }
-
-    /**
-     * Whether a bundled report definition is suitable for the current database.
-     *
-     * @param string|null $requirement Database prerequisite on a page, block or element.
-     * @return bool
-     */
-    private static function supports_database(?string $requirement): bool {
-        global $DB;
-
-        if ($requirement === null || $requirement === "") {
-            return true;
-        }
-
-        $family = strtolower(trim($requirement));
-        if ($family === "pgsql" || $family === "postgresql") {
-            $family = "postgres";
-        }
-
-        if ($family === "mariadb") {
-            $family = "mysql";
-        }
-        if ($family === "mysql" || $family === "postgres") {
-            return $DB->get_dbfamily() === $family;
-        }
-
-        // Other prerequisites are handled elsewhere; preserve their existing behaviour.
-        return true;
     }
 
     /**
