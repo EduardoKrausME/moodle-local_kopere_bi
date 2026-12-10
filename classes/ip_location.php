@@ -75,6 +75,10 @@ class ip_location {
     public static function resolve_online_record(int $onlineid, bool $force = false) {
         global $DB;
 
+        if (!feature::geolocation_enabled()) {
+            return false;
+        }
+
         $online = $DB->get_record('local_kopere_bi_online', ['id' => $onlineid], 'id,lastip,iplocationid');
         if (!$online || empty($online->lastip)) {
             return false;
@@ -95,6 +99,10 @@ class ip_location {
      */
     public static function resolve(string $ip, bool $force = false) {
         global $DB;
+
+        if (!feature::geolocation_enabled()) {
+            return false;
+        }
 
         $ip = self::normalise_ip($ip);
         if ($ip === '') {
@@ -224,6 +232,10 @@ class ip_location {
      * @return stdClass|false
      */
     private static function request_location(string $ip) {
+        if (!feature::geolocation_enabled()) {
+            return false;
+        }
+
         $url = 'https://get.geojs.io/v1/ip/geo/' . rawurlencode($ip) . '.json';
         $context = stream_context_create([
             'http' => [

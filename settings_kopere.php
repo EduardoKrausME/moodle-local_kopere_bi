@@ -91,6 +91,13 @@ $settings->add(new admin_setting_configcheckbox(
 ));
 
 $settings->add(new admin_setting_configcheckbox(
+    "local_kopere_bi/geolocation_enabled",
+    get_string("geolocation_enabled_title", "local_kopere_bi"),
+    get_string("geolocation_enabled_description", "local_kopere_bi"),
+    0
+));
+
+$settings->add(new admin_setting_configcheckbox(
     "local_kopere_bi/report_tables_sync_enabled",
     get_string("report_tables_sync_enabled_title", "local_kopere_bi"),
     get_string("report_tables_sync_enabled_description", "local_kopere_bi"),

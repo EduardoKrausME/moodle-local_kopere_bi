@@ -74,6 +74,7 @@ class provider implements
             'iplocationid' => 'privacy:metadata:iplocationid',
         ], 'privacy:metadata:local_kopere_bi_online');
 
+        // Declare the possible external transfer even when the administrator has not enabled it.
         $collection->add_external_location_link('geojs.io', [
             'ip' => 'privacy:metadata:lastip',
         ], 'privacy:metadata:geojs');

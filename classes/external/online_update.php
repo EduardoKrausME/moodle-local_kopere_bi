@@ -145,8 +145,10 @@ class online_update extends external_api {
                 }
             }
 
-            // IP geolocation was already deferred to this same AJAX call.
-            ip_location::resolve_online_record((int)$online->id);
+            // Browser enrichment is independent of external geolocation.
+            if (feature::geolocation_enabled()) {
+                ip_location::resolve_online_record((int)$online->id);
+            }
         }
 
         return ["success" => true];

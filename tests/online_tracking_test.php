@@ -36,6 +36,7 @@ use local_kopere_bi\external\online_update;
  * @covers \local_kopere_bi\analysis\access
  * @covers \local_kopere_bi\analysis\device_detector_cache
  * @covers \local_kopere_bi\external\online_update
+ * @covers \local_kopere_bi\ip_location
  */
 final class online_tracking_test extends advanced_testcase {
     /** Browser User-Agent shared by test cases. */
@@ -163,6 +164,53 @@ final class online_tracking_test extends advanced_testcase {
         $this->assertNotEmpty($online->client_name);
         $this->assertNotEmpty($online->os_name);
         $this->assertSame(1, (int)$online->seconds);
+    }
+
+    /**
+     * Tracking and browser enrichment continue when external geolocation is disabled.
+     */
+    public function test_ajax_geolocation_is_opt_in(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        set_config("online_tracking_enabled", 1, "local_kopere_bi");
+        unset_config("geolocation_enabled", "local_kopere_bi");
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setUser($user);
+        $id = $this->create_online_record($user->id, $course->id);
+        $DB->set_field("local_kopere_bi_online", "lastip", "192.168.1.2", ["id" => $id]);
+        $previousua = $_SERVER["HTTP_USER_AGENT"] ?? null;
+        $_SERVER["HTTP_USER_AGENT"] = self::TEST_UA;
+        try {
+            $result = online_update::api($id, $course->id . ">0", 20, true);
+            $this->assertTrue($result["success"]);
+            $online = $DB->get_record("local_kopere_bi_online", ["id" => $id], "*", MUST_EXIST);
+            $this->assertSame(21, (int)$online->seconds);
+            $this->assertNotEmpty($online->client_name);
+            $this->assertNotEmpty($online->os_name);
+            $this->assertNull($online->iplocationid);
+            $this->assertFalse($DB->record_exists("local_kopere_bi_iplocation", ["ip" => "192.168.1.2"]));
+
+            set_config("geolocation_enabled", 1, "local_kopere_bi");
+            $this->assertTrue(online_update::api($id, $course->id . ">0", 5, true)["success"]);
+            $online = $DB->get_record("local_kopere_bi_online", ["id" => $id], "*", MUST_EXIST);
+            $this->assertSame(26, (int)$online->seconds);
+            $this->assertNotEmpty($online->iplocationid);
+
+            set_config("geolocation_enabled", 0, "local_kopere_bi");
+            $DB->set_field("local_kopere_bi_online", "lastip", "192.168.1.3", ["id" => $id]);
+            $DB->set_field("local_kopere_bi_online", "iplocationid", null, ["id" => $id]);
+            $this->assertTrue(online_update::api($id, $course->id . ">0", 5, true)["success"]);
+            $this->assertSame(31, (int)$DB->get_field("local_kopere_bi_online", "seconds", ["id" => $id]));
+            $this->assertFalse($DB->record_exists("local_kopere_bi_iplocation", ["ip" => "192.168.1.3"]));
+        } finally {
+            if ($previousua === null) {
+                unset($_SERVER["HTTP_USER_AGENT"]);
+            } else {
+                $_SERVER["HTTP_USER_AGENT"] = $previousua;
+            }
+        }
     }
 
     /**

@@ -25,6 +25,7 @@
 namespace local_kopere_bi\task;
 
 use core\task\scheduled_task;
+use local_kopere_bi\feature;
 use local_kopere_bi\ip_location;
 
 /**
@@ -54,6 +55,10 @@ class ip_location_update extends scheduled_task {
      */
     public function execute() {
         global $DB;
+
+        if (!feature::geolocation_enabled()) {
+            return;
+        }
 
         $sql = "SELECT DISTINCT lastip
                   FROM {local_kopere_bi_online}

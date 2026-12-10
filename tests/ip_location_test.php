@@ -28,6 +28,8 @@ namespace local_kopere_bi;
  * Tests for IP geolocation without live network requests.
  *
  * @covers \local_kopere_bi\ip_location
+ * @covers \local_kopere_bi\feature
+ * @covers \local_kopere_bi\task\ip_location_update
  */
 final class ip_location_test extends \advanced_testcase {
     /**
@@ -64,10 +66,94 @@ final class ip_location_test extends \advanced_testcase {
     }
 
     /**
+     * An unset or disabled setting blocks lookups even when a retry is forced.
+     */
+    public function test_geolocation_requires_explicit_opt_in(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        unset_config("geolocation_enabled", "local_kopere_bi");
+        $this->assertFalse(feature::geolocation_enabled());
+        $this->assertFalse(ip_location::resolve("192.168.1.2", true));
+        $this->assertFalse($DB->record_exists("local_kopere_bi_iplocation", ["ip" => "192.168.1.2"]));
+
+        set_config("geolocation_enabled", 1, "local_kopere_bi");
+        $this->assertTrue(feature::geolocation_enabled());
+        $location = ip_location::resolve("192.168.1.2", true);
+        $this->assertSame(ip_location::STATUS_UNRESOLVABLE, (int)$location->status);
+
+        set_config("geolocation_enabled", 0, "local_kopere_bi");
+        $this->assertFalse(feature::geolocation_enabled());
+        $this->assertFalse(ip_location::resolve("192.168.1.3", true));
+        $this->assertFalse(ip_location::resolve("192.168.1.2", true));
+        $this->assertFalse($DB->record_exists("local_kopere_bi_iplocation", ["ip" => "192.168.1.3"]));
+        $this->assertSame((int)$location->id, (int)ip_location::find("192.168.1.2")->id);
+    }
+
+    /**
+     * The network boundary rejects lookups when geolocation is disabled.
+     */
+    public function test_external_request_is_blocked_by_default(): void {
+        $this->resetAfterTest();
+        unset_config("geolocation_enabled", "local_kopere_bi");
+        $method = new \ReflectionMethod(ip_location::class, "request_location");
+        $method->setAccessible(true);
+        $this->assertFalse($method->invoke(null, "192.0.2.1"));
+    }
+
+    /**
+     * Scheduled processing leaves missing and retryable locations untouched until opt-in.
+     */
+    public function test_cron_requires_explicit_opt_in(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        unset_config("geolocation_enabled", "local_kopere_bi");
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $now = time();
+        $onlineid = $DB->insert_record("local_kopere_bi_online", (object)[
+            "userid" => $user->id,
+            "courseid" => $course->id,
+            "moduleid" => 0,
+            "seconds" => 1,
+            "currenttime" => $now,
+            "lastip" => "192.168.1.2",
+        ]);
+        $retryid = $DB->insert_record("local_kopere_bi_iplocation", (object)[
+            "ip" => "192.168.1.3",
+            "status" => ip_location::STATUS_RETRY,
+            "lastattempt" => 0,
+            "timecreated" => $now,
+            "timemodified" => $now,
+        ]);
+        $this->assertFalse(ip_location::resolve_online_record($onlineid, true));
+        $task = new \local_kopere_bi\task\ip_location_update();
+        $task->execute();
+        $this->assertFalse($DB->record_exists("local_kopere_bi_iplocation", ["ip" => "192.168.1.2"]));
+        $this->assertNull($DB->get_field("local_kopere_bi_online", "iplocationid", ["id" => $onlineid]));
+        $retry = $DB->get_record("local_kopere_bi_iplocation", ["id" => $retryid], "*", MUST_EXIST);
+        $this->assertSame(ip_location::STATUS_RETRY, (int)$retry->status);
+        $this->assertSame(0, (int)$retry->lastattempt);
+
+        set_config("geolocation_enabled", 1, "local_kopere_bi");
+        ob_start();
+        try {
+            $task->execute();
+        } finally {
+            ob_end_clean();
+        }
+        $this->assertNotEmpty($DB->get_field("local_kopere_bi_online", "iplocationid", ["id" => $onlineid]));
+        $this->assertEquals(ip_location::STATUS_UNRESOLVABLE,
+            $DB->get_field("local_kopere_bi_iplocation", "status", ["id" => $retryid]));
+    }
+
+    /**
      * Private addresses are never sent to the provider.
      */
     public function test_private_ip_stays_unresolvable(): void {
         $this->resetAfterTest();
+        set_config("geolocation_enabled", 1, "local_kopere_bi");
         $location = ip_location::resolve('192.168.1.2', true);
         $this->assertSame(ip_location::STATUS_UNRESOLVABLE, (int)$location->status);
     }
@@ -78,6 +164,7 @@ final class ip_location_test extends \advanced_testcase {
     public function test_resolved_ip_is_cached(): void {
         global $DB;
         $this->resetAfterTest();
+        set_config("geolocation_enabled", 1, "local_kopere_bi");
         $now = time();
         $id = $DB->insert_record('local_kopere_bi_iplocation', (object)[
             'ip' => '8.8.8.8',

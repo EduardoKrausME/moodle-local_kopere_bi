@@ -34,6 +34,16 @@ class feature {
     }
 
     /**
+     * Returns whether the administrator explicitly enabled external IP geolocation.
+     *
+     * Missing settings are disabled, including on existing installations.
+     * @return bool
+     */
+    public static function geolocation_enabled(): bool {
+        return (bool)get_config("local_kopere_bi", "geolocation_enabled");
+    }
+
+    /**
      * Returns whether the report support table synchronisation is enabled.
      *
      * @return bool
